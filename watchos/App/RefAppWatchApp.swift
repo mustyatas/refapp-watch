@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 import RefAppWatchCore
 
 @main
@@ -6,7 +7,12 @@ struct RefAppWatchApp: App {
     @State private var model = LiveMatchModel()
 
     var body: some Scene {
-        WindowGroup { StartView(model: model) }
+        WindowGroup {
+            StartView(model: model)
+                // watchOS never keeps the screen lit on a lowered wrist; this keeps RefApp in front
+                // (dimmed with Always On) for 8 minutes instead of 2 when no workout session holds it.
+                .onAppear { WKApplication.shared().isFrontmostTimeoutExtended = true }
+        }
     }
 }
 

@@ -79,7 +79,9 @@ final class LiveMatchModel {
 
     var addedTime: AddedTime? { addedTimes[matchID.uuidString] }
 
-    func clock(at date: Date) -> MatchClockState { MatchEngine.clock(from: events, format: format, now: date) }
+    func clock(at date: Date) -> MatchClockState { MatchEngine.clock(from: events, format: format, now: date, halfMinutes: halfMinutes) }
+
+    var halfMinutes: Int { matchPackage?.match.playedHalfMinutes ?? MatchEngine.defaultHalfMinutes }
     var score: MatchScore { MatchEngine.score(from: events) }
     var shootoutScore: MatchScore { MatchEngine.shootoutScore(from: events) }
     var canSelectAnotherMatch: Bool {
@@ -108,7 +110,7 @@ final class LiveMatchModel {
 
     /// Each alert has its own haptic so the referee can tell them apart without looking.
     func checkBoundaryAlert(for clock: MatchClockState) {
-        guard let alert = MatchAlerts.due(clock, addedTime) else { return }
+        guard let alert = MatchAlerts.due(clock, addedTime, halfMinutes: halfMinutes) else { return }
         let key = "\(clock.period.rawValue)/\(alert)"
         guard !alertedBoundaries.contains(key) else { return }
         alertedBoundaries.insert(key)
@@ -281,7 +283,8 @@ final class LiveMatchModel {
         MatchEngine.clock(
             from: events.filter { $0.occurredAt <= event.occurredAt },
             format: format,
-            now: event.occurredAt
+            now: event.occurredAt,
+            halfMinutes: halfMinutes
         )
     }
 
@@ -561,7 +564,7 @@ final class LiveMatchModel {
                 let otherStore = EventStore(fileURL: Self.eventStoreURL(base: Self.applicationSupportURL, matchID: id))
                 matchEvents = (try? await otherStore.load()) ?? []
             }
-            let finished = MatchEngine.clock(from: matchEvents, format: package.match.format, now: now).isFinished
+            let finished = MatchEngine.clock(from: matchEvents, format: package.match.format, now: now, halfMinutes: package.match.playedHalfMinutes).isFinished
             let pending = SyncEngine.pendingEvents(
                 from: matchEvents.filter { $0.deviceID == deviceID },
                 acknowledgedEventIDs: acknowledged

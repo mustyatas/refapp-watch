@@ -15,6 +15,18 @@ public struct WatchMatch: Codable, Equatable, Sendable {
     public let scheduledAt: String
     public let homeColor: String?
     public let awayColor: String?
+    /// Regular half length; phones that predate it send none, which means 45.
+    public let halfMinutes: Int?
+    /// Substitutions per side before the watch warns; nil for no limit.
+    public let maxSubstitutions: Int?
+    /// In-play substitution stoppages per side; nil when the phone sent no limits.
+    public let maxSubstitutionWindows: Int?
+
+    /// The half length to play, 45 when the phone sent none or nonsense.
+    public var playedHalfMinutes: Int {
+        guard let halfMinutes, (1...60).contains(halfMinutes) else { return MatchEngine.defaultHalfMinutes }
+        return halfMinutes
+    }
 
     public init(
         id: String,
@@ -23,7 +35,10 @@ public struct WatchMatch: Codable, Equatable, Sendable {
         format: MatchFormat,
         scheduledAt: String,
         homeColor: String? = nil,
-        awayColor: String? = nil
+        awayColor: String? = nil,
+        halfMinutes: Int? = nil,
+        maxSubstitutions: Int? = nil,
+        maxSubstitutionWindows: Int? = nil
     ) {
         self.id = id
         self.homeTeamName = homeTeamName
@@ -32,6 +47,9 @@ public struct WatchMatch: Codable, Equatable, Sendable {
         self.scheduledAt = scheduledAt
         self.homeColor = homeColor
         self.awayColor = awayColor
+        self.halfMinutes = halfMinutes
+        self.maxSubstitutions = maxSubstitutions
+        self.maxSubstitutionWindows = maxSubstitutionWindows
     }
 }
 

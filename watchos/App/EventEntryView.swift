@@ -196,13 +196,25 @@ struct EventEntryView: View {
                     .pickerStyle(.navigationLink)
                 }
             } else {
-                playerPicker(pending.action == .goal ? "Golü Atan" : "Oyuncu", selection: $selectedPlayerID)
+                playerPicker(pending.action == .goal ? "Golü Atan" : "Oyuncu", selection: $selectedPlayerID,
+                             options: pending.action == .goal ? scorerOptions : nil)
             }
         }
     }
 
     private var substitutionForm: some View {
         VStack(spacing: 6) {
+            // A warning only: provincial statutes differ, so the referee may still enter it.
+            if let side = pending.side, let warning = SubstitutionLimits.warning(
+                model.events, side: side, now: pending.occurredAt,
+                maxSubstitutions: model.matchPackage?.match.maxSubstitutions,
+                maxWindows: model.matchPackage?.match.maxSubstitutionWindows
+            ) {
+                Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Toggle("Manuel Giriş", isOn: $manualPerson)
                 .font(.system(size: 11, weight: .medium, design: .rounded))
                 .padding(.horizontal, 4)
@@ -256,12 +268,12 @@ struct EventEntryView: View {
     }
 
     private var reasonPicker: some View {
-        Picker("Neden", selection: $cardReason) {
-            ForEach(reasons, id: \.self) { reason in
-                Text(reason).tag(reason)
-            }
+        NavigationLink {
+            ReasonList(reasons: reasons, tint: actionColor, selection: $cardReason)
+        } label: {
+            IconRowLabel(title: "Neden", subtitle: cardReason.isEmpty ? "Seçin" : cardReason, icon: "chevron.right", tint: actionColor)
         }
-        .pickerStyle(.navigationLink)
+        .buttonStyle(.plain)
     }
 
     private var saveButton: some View {
@@ -400,6 +412,12 @@ struct EventEntryView: View {
     private var players: [WatchRosterPlayer] {
         guard let listSide else { return [] }
         return model.rosterPlayers(for: listSide)
+    }
+
+    /// A substitution entered late must not block its scorer: the rest of the squad follows.
+    private var scorerOptions: [WatchRosterPlayer] {
+        let onPitch = activePlayers
+        return onPitch + players.filter { player in !onPitch.contains { $0.id == player.id } }
     }
 
     private var activePlayers: [WatchRosterPlayer] {
@@ -564,4 +582,27 @@ private struct PlayerSelectionView: View {
 
 private extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+/// Card reasons as boxes with the card's colour; tapping one picks it and goes back.
+private struct ReasonList: View {
+    let reasons: [String]
+    let tint: Color
+    @Binding var selection: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 6) {
+                ForEach(reasons, id: \.self) { reason in
+                    IconRow(title: reason, icon: selection == reason ? "checkmark" : "rectangle.portrait.fill", tint: tint) {
+                        selection = reason
+                        dismiss()
+                    }
+                }
+            }
+            .padding(.horizontal, 4)
+        }
+        .navigationTitle("Neden")
+    }
 }

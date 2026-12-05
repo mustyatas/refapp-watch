@@ -37,58 +37,8 @@ struct LiveMatchView: View {
                     }
                 }
                 .tabViewStyle(.page)
-                .confirmationDialog(
-                    "Maç Yönetimi",
-                    isPresented: $confirmPeriod,
-                    titleVisibility: .visible
-                ) {
-                    if clock.isFinished {
-                        Button("Telefona Gönder") {
-                            model.resendFinalData()
-                        }
-                        Button("Maçı Yeniden Başlat (Sıfırla)", role: .destructive) {
-                            model.restartMatch()
-                        }
-                    } else {
-                        if MatchAlerts.regularEnd(clock.period) != nil {
-                            Button(MatchAlerts.current(clock, model.addedTime).map { "Uzatma süresi: +\($0.minutes) dk" } ?? "Uzatma süresi") {
-                                model.askAddedTime = true
-                            }
-                        }
-                        if clock.period == .firstHalf {
-                            Button("İlk Yarıyı Bitir") {
-                                model.advancePeriod(at: Date())
-                            }
-                        } else if clock.period == .halfTime {
-                            Button("İkinci Yarıyı Başlat") {
-                                model.advancePeriod(at: Date())
-                            }
-                        } else if clock.period == .secondHalf {
-                            Button("Maçı Bitir (90:00)", role: .destructive) {
-                                model.finishMatch(at: Date())
-                            }
-                        } else if clock.period == .extraTimeFirst {
-                            Button("1. Uzatmayı Bitir") {
-                                model.advancePeriod(at: Date())
-                            }
-                            Button("Maçı Bitir", role: .destructive) {
-                                model.finishMatch(at: Date())
-                            }
-                        } else if clock.period == .extraTimeBreak {
-                            Button("2. Uzatmayı Başlat") {
-                                model.advancePeriod(at: Date())
-                            }
-                            Button("Maçı Bitir", role: .destructive) {
-                                model.finishMatch(at: Date())
-                            }
-                        } else if clock.period == .extraTimeSecond {
-                            Button(model.format == .penalties ? "Penaltılara Geç" : "Maçı Bitir", role: .destructive) {
-                                model.finishMatch(at: Date())
-                            }
-                        }
-                    }
-                    Button("Ana menü") { onHome() }
-                    Button("Vazgeç", role: .cancel) {}
+                .sheet(isPresented: $confirmPeriod) {
+                    matchMenu(clock)
                 }
             }
         }
@@ -282,8 +232,8 @@ struct LiveMatchView: View {
     /// "+3 · Kalan 2:31" once regular time is up and added time was set; nil otherwise.
     private func addedTimeLine(clock: MatchClockState) -> (text: String, done: Bool)? {
         guard let added = MatchAlerts.current(clock, model.addedTime),
-              let end = MatchAlerts.regularEnd(clock.period), clock.displayTime >= end,
-              let left = MatchAlerts.addedRemaining(clock, model.addedTime) else { return nil }
+              let end = MatchAlerts.regularEnd(clock.period, halfMinutes: model.halfMinutes), clock.displayTime >= end,
+              let left = MatchAlerts.addedRemaining(clock, model.addedTime, halfMinutes: model.halfMinutes) else { return nil }
         if left <= 0 { return ("+\(added.minutes) · Süre doldu", true) }
         let seconds = Int(left.rounded(.up))
         return (String(format: "+%d · Kalan %d:%02d", added.minutes, seconds / 60, seconds % 60), false)
@@ -948,16 +898,56 @@ struct LiveMatchView: View {
         }
     }
 
+    /// "Maç Yönetimi": each choice a box with its icon; the sheet's close button cancels.
+    private func matchMenu(_ clock: MatchClockState) -> some View {
+        let run: (@escaping () -> Void) -> () -> Void = { action in { confirmPeriod = false; action() } }
+        return ScrollView {
+            VStack(spacing: 6) {
+                Text("Maç Yönetimi")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if clock.isFinished {
+                    IconRow(title: "Telefona Gönder", icon: "iphone", action: run { model.resendFinalData() })
+                    IconRow(title: "Maçı Sıfırla", subtitle: "Tüm olaylar silinir", icon: "arrow.counterclockwise",
+                            tint: .red, titleColor: .red, action: run { model.restartMatch() })
+                } else {
+                    if MatchAlerts.regularEnd(clock.period) != nil {
+                        IconRow(title: "Uzatma süresi",
+                                subtitle: MatchAlerts.current(clock, model.addedTime).map { "+\($0.minutes) dk" },
+                                icon: "plus", tint: .orange, action: run { model.askAddedTime = true })
+                    }
+                    switch clock.period {
+                    case .firstHalf:
+                        IconRow(title: "İlk Yarıyı Bitir", icon: "flag.checkered", action: run { model.advancePeriod(at: Date()) })
+                    case .halfTime:
+                        IconRow(title: "İkinci Yarıyı Başlat", icon: "play.fill", action: run { model.advancePeriod(at: Date()) })
+                    case .secondHalf:
+                        IconRow(title: "Maçı Bitir", subtitle: "\(model.halfMinutes * 2):00", icon: "stop.fill",
+                                tint: .red, action: run { model.finishMatch(at: Date()) })
+                    case .extraTimeFirst:
+                        IconRow(title: "1. Uzatmayı Bitir", icon: "flag.checkered", action: run { model.advancePeriod(at: Date()) })
+                        IconRow(title: "Maçı Bitir", icon: "stop.fill", tint: .red, action: run { model.finishMatch(at: Date()) })
+                    case .extraTimeBreak:
+                        IconRow(title: "2. Uzatmayı Başlat", icon: "play.fill", action: run { model.advancePeriod(at: Date()) })
+                        IconRow(title: "Maçı Bitir", icon: "stop.fill", tint: .red, action: run { model.finishMatch(at: Date()) })
+                    case .extraTimeSecond:
+                        IconRow(title: model.format == .penalties ? "Penaltılara Geç" : "Maçı Bitir",
+                                icon: model.format == .penalties ? "soccerball" : "stop.fill",
+                                tint: model.format == .penalties ? .refAccent : .red, action: run { model.finishMatch(at: Date()) })
+                    default:
+                        EmptyView()
+                    }
+                }
+                IconRow(title: "Ana Menü", icon: "house.fill", action: run { onHome() })
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+
     private func eventMinute(_ event: MatchEvent) -> String {
         let clock = model.eventClock(event)
         let minute = Int(clock.displayTime) / 60
-        let boundary: Int? = switch clock.period {
-        case .firstHalf: 45
-        case .secondHalf: 90
-        case .extraTimeFirst: 105
-        case .extraTimeSecond: 120
-        default: nil
-        }
+        let boundary = MatchAlerts.regularEnd(clock.period, halfMinutes: model.halfMinutes).map { Int($0) / 60 }
         if let boundary, minute > boundary { return "\(boundary)+\(minute - boundary)'" }
         return "\(minute)'"
     }

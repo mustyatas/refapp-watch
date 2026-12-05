@@ -53,7 +53,7 @@ public enum MatchEngine {
         }
     }
 
-    public static func clock(from events: [MatchEvent], format: MatchFormat, now: Date) -> MatchClockState {
+    public static func clock(from events: [MatchEvent], format: MatchFormat, now: Date, halfMinutes: Int = defaultHalfMinutes) -> MatchClockState {
         var period: MatchPeriod = .firstHalf
         var finished = false
         var startedAt: Date?
@@ -79,11 +79,11 @@ public enum MatchEngine {
             }
         }
 
-        let offset = periodOffset(period)
+        let offset = periodOffset(period, halfMinutes)
         guard let start = startedAt else { return .init(period: period, isRunning: false, isFinished: finished, elapsedInPeriod: 0, displayTime: offset, stoppage: stoppage) }
         if let endedAt, let endedPeriod = lastEndedPeriod {
             let elapsed = max(0, endedAt.timeIntervalSince(start) - stoppage)
-            let displayTime = max(periodOffset(endedPeriod) + elapsed, periodBoundary(endedPeriod))
+            let displayTime = max(periodOffset(endedPeriod, halfMinutes) + elapsed, periodBoundary(endedPeriod, halfMinutes))
             return .init(period: period, isRunning: false, isFinished: finished, elapsedInPeriod: elapsed, displayTime: displayTime, stoppage: stoppage)
         }
         let openPause = pausedAt.map { max(0, now.timeIntervalSince($0)) } ?? 0
@@ -92,23 +92,30 @@ public enum MatchEngine {
         return .init(period: period, isRunning: pausedAt == nil, isFinished: finished, elapsedInPeriod: elapsed, displayTime: offset + elapsed, stoppage: totalStoppage)
     }
 
-    private static func periodOffset(_ period: MatchPeriod) -> TimeInterval {
-        switch period {
+    /// Regular half length when the match package does not carry one.
+    public static let defaultHalfMinutes = 45
+    private static let extraHalfMinutes = 15
+
+    private static func periodOffset(_ period: MatchPeriod, _ half: Int) -> TimeInterval {
+        let minutes = switch period {
         case .firstHalf, .halfTime: 0
-        case .secondHalf: 45 * 60
-        case .extraTimeFirst, .extraTimeBreak: 90 * 60
-        case .extraTimeSecond: 105 * 60
-        case .penalties: 120 * 60
+        case .secondHalf: half
+        case .extraTimeFirst, .extraTimeBreak: half * 2
+        case .extraTimeSecond: half * 2 + extraHalfMinutes
+        case .penalties: half * 2 + extraHalfMinutes * 2
         }
+        return TimeInterval(minutes * 60)
     }
 
-    private static func periodBoundary(_ period: MatchPeriod) -> TimeInterval {
-        switch period {
-        case .firstHalf, .halfTime: 45 * 60
-        case .secondHalf: 90 * 60
-        case .extraTimeFirst, .extraTimeBreak: 105 * 60
-        case .extraTimeSecond, .penalties: 120 * 60
+    /// Seconds on the match clock where a period's regular time ends.
+    public static func periodBoundary(_ period: MatchPeriod, _ half: Int = defaultHalfMinutes) -> TimeInterval {
+        let minutes = switch period {
+        case .firstHalf, .halfTime: half
+        case .secondHalf: half * 2
+        case .extraTimeFirst, .extraTimeBreak: half * 2 + extraHalfMinutes
+        case .extraTimeSecond, .penalties: half * 2 + extraHalfMinutes * 2
         }
+        return TimeInterval(minutes * 60)
     }
 
     private static func nextPeriod(after period: MatchPeriod, format: MatchFormat) -> MatchPeriod? {

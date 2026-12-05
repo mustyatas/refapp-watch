@@ -114,3 +114,31 @@ private func running(_ period: MatchPeriod, _ display: TimeInterval, isRunning: 
     #expect(MatchAlerts.due(running(.firstHalf, 48 * 60), added) == .addedTimeUp)
     #expect(MatchAlerts.addedRemaining(running(.secondHalf, 91 * 60), added) == nil)
 }
+
+@Test func fortyMinuteHalvesMoveTheClockAndAlerts() throws {
+    let events = [
+        event(.periodStarted(.firstHalf), seconds: 0),
+        event(.periodEnded(.firstHalf), seconds: 5),
+        event(.periodStarted(.secondHalf), seconds: 600),
+    ]
+    let state = MatchEngine.clock(from: events, format: .regulation, now: Date(timeIntervalSince1970: 1_700_000_660), halfMinutes: 40)
+    #expect(state.displayTime == 40 * 60 + 60)
+    #expect(MatchAlerts.due(running(.firstHalf, 40 * 60), nil, halfMinutes: 40) == .regularEnd)
+
+    let json = #"{"id":"m","homeTeamName":"A","awayTeamName":"B","format":"90","scheduledAt":"x","halfMinutes":40}"#
+    #expect(try JSONDecoder().decode(WatchMatch.self, from: Data(json.utf8)).playedHalfMinutes == 40)
+    let old = #"{"id":"m","homeTeamName":"A","awayTeamName":"B","format":"90","scheduledAt":"x"}"#
+    #expect(try JSONDecoder().decode(WatchMatch.self, from: Data(old.utf8)).playedHalfMinutes == 45)
+}
+
+@Test func substitutionLimitsWarnOnAFourthStoppageAndAFullQuota() throws {
+    let out = PersonReference(number: 1, name: nil, role: .player)
+    let incoming = PersonReference(number: 12, name: nil, role: .player)
+    func sub(_ seconds: TimeInterval) -> MatchEvent { event(.substitution(side: .home, playerOut: out, playerIn: incoming), seconds: seconds) }
+    let events = [event(.periodStarted(.firstHalf), seconds: 0), sub(600), sub(630), sub(1200), sub(1800)]
+    #expect(SubstitutionLimits.warning(events, side: .home, now: kickoff.addingTimeInterval(1850), maxSubstitutions: 5, maxWindows: 3) == nil)
+    #expect(SubstitutionLimits.warning(events, side: .home, now: kickoff.addingTimeInterval(2400), maxSubstitutions: 5, maxWindows: 3)?.contains("3 değişiklik duruşu") == true)
+    let halfTime = events + [event(.periodEnded(.firstHalf), seconds: 2700)]
+    #expect(SubstitutionLimits.warning(halfTime, side: .home, now: kickoff.addingTimeInterval(2800), maxSubstitutions: 5, maxWindows: 3) == nil)
+    #expect(SubstitutionLimits.warning(halfTime + [sub(2750)], side: .home, now: kickoff.addingTimeInterval(2800), maxSubstitutions: 5, maxWindows: 3) == "Değişiklik hakkı doldu (5/5).")
+}
