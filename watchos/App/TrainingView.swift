@@ -1,3 +1,5 @@
+import CoreLocation
+import Observation
 import RefAppWatchCore
 import SwiftUI
 import WatchKit
@@ -10,11 +12,24 @@ struct TrainingView: View {
         Group {
             List {
                 NavigationLink("Cooper testi") { CooperSetupView(model: model) }
-                NavigationLink("FIFA aralık") { IntervalRunView(model: model, run: 15, rest: 18, reps: 40) }
+                NavigationLink("FIFA aralık") {
+                    ReadyView(title: "Aralık", totalSeconds: 40 * (15 + 18), main: "15 sn koşu / 18 sn yürüyüş", detail: "40 tekrar") {
+                        IntervalRunView(model: model, run: 15, rest: 18, reps: 40)
+                    }
+                }
                 ForEach(sprintTests, id: \.test) { item in
                     NavigationLink(item.name) { SprintSetupView(model: model, test: item.test, name: item.name) }
                 }
                 NavigationLink("Kendi aralığım") { IntervalSetupView(model: model) }
+                let recent = model.training.recentCooper
+                if !recent.isEmpty {
+                    Section("Son Cooper sonuçları") {
+                        ForEach(recent.indices, id: \.self) { index in
+                            Text("\(recent[index].meters) m · \(recent[index].date.formatted(.dateTime.day(.twoDigits).month(.twoDigits)))")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
             .navigationTitle("Antrenman")
         }
@@ -27,7 +42,7 @@ private struct CooperSetupView: View {
     var body: some View {
         List(Fitness.cooperTargets, id: \.self) { target in
             NavigationLink {
-                CooperRunView(model: model, target: target)
+                CooperReadyView(model: model, target: target)
             } label: {
                 VStack(alignment: .leading) {
                     Text("\(target) m")
@@ -38,6 +53,68 @@ private struct CooperSetupView: View {
             }
         }
         .navigationTitle("Baraj")
+    }
+}
+
+/// Finds a GPS fix while the Cooper ready screen is open, so the run does not lose its first meters.
+@MainActor @Observable
+private final class GpsWarmup: NSObject, CLLocationManagerDelegate {
+    private(set) var ready = false
+    private let manager = CLLocationManager()
+
+    func start() {
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.startUpdatingLocation()
+    }
+
+    func stop() {
+        manager.stopUpdatingLocation()
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let accuracy = locations.last?.horizontalAccuracy, accuracy > 0, accuracy <= 20 else { return }
+        Task { @MainActor in self.ready = true }
+    }
+}
+
+private struct CooperReadyView: View {
+    let model: LiveMatchModel
+    let target: Int
+    @State private var gps = GpsWarmup()
+
+    var body: some View {
+        ReadyView(title: "Cooper testi", totalSeconds: Fitness.cooperSeconds, main: "0 m", detail: "Baraj \(target) m", gpsReady: gps.ready) {
+            CooperRunView(model: model, target: target)
+        }
+        .onAppear { gps.start() }
+        .onDisappear { gps.stop() }
+    }
+}
+
+/// What a timed session will be; the session starts only from Başlat.
+private struct ReadyView<Run: View>: View {
+    let title: String
+    let totalSeconds: Int
+    let main: String
+    let detail: String
+    /// Cooper only; nil hides the GPS line.
+    var gpsReady: Bool? = nil
+    @ViewBuilder let run: () -> Run
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(title).font(.footnote).foregroundStyle(.secondary)
+            Text(String(format: "%d:%02d", totalSeconds / 60, totalSeconds % 60))
+                .font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit()
+            Text(main).font(.headline).foregroundStyle(.green).multilineTextAlignment(.center)
+            Text(detail).font(.caption2).foregroundStyle(.secondary)
+            if let gpsReady {
+                Text(gpsReady ? "GPS hazır" : "GPS aranıyor…").font(.caption2).foregroundStyle(gpsReady ? .green : .orange)
+            }
+            NavigationLink("Başlat") { run() }
+                .tint(gpsReady == false ? .gray : .green)
+        }
     }
 }
 

@@ -452,6 +452,30 @@ final class LiveMatchModel {
         Task { await restore() }
     }
 
+    /// A match without a phone package. It is kept as a local package so its names, kits
+    /// and half length survive a restart.
+    func startQuickMatch(home: String, away: String, homeColor: String, awayColor: String, halfMinutes: Int) {
+        guard canSelectAnotherMatch else { return }
+        let package = WatchMatchPackage(
+            match: WatchMatch(
+                id: UUID().uuidString,
+                homeTeamName: home,
+                awayTeamName: away,
+                format: .regulation,
+                scheduledAt: ISO8601DateFormatter().string(from: Date()),
+                homeColor: homeColor,
+                awayColor: awayColor,
+                halfMinutes: halfMinutes
+            ),
+            roster: [],
+            staff: []
+        )
+        assignedMatches.append(package)
+        sortAssignedMatches()
+        persistAssignedMatches()
+        selectMatch(package)
+    }
+
     func restartMatch() {
         tracker.stop()
         alertedBoundaries.removeAll()

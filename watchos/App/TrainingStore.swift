@@ -19,7 +19,17 @@ final class TrainingStore {
         set { UserDefaults.standard.set(newValue, forKey: "refapp.watch.last-cooper-target") }
     }
 
+    /// The last Cooper results kept on the watch, newest first.
+    var recentCooper: [(meters: Int, date: Date)] {
+        let raw = UserDefaults.standard.array(forKey: "refapp.watch.recent-cooper") as? [[Double]] ?? []
+        return raw.compactMap { pair in pair.count == 2 ? (Int(pair[0]), Date(timeIntervalSince1970: pair[1])) : nil }
+    }
+
     func save(test: String, value: Double, detail: [String: Any], deviceID: String, at date: Date) {
+        if test == "cooper" {
+            let raw = UserDefaults.standard.array(forKey: "refapp.watch.recent-cooper") as? [[Double]] ?? []
+            UserDefaults.standard.set(Array(([[value, date.timeIntervalSince1970]] + raw).prefix(3)), forKey: "refapp.watch.recent-cooper")
+        }
         let id = UUID().uuidString
         guard let data = try? Fitness.encodeSession(id: id, deviceID: deviceID, test: test, value: value, detail: detail, recordedAt: date) else { return }
         try? data.write(to: directory.appendingPathComponent("\(id).json"), options: .atomic)

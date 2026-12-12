@@ -88,6 +88,20 @@ public struct WatchMatchPackage: Codable, Equatable, Sendable {
     public var mode: String? = nil
 
     public var following: Bool { mode == "follow" }
+
+    public init(
+        schemaVersion: Int = Self.currentSchemaVersion,
+        match: WatchMatch,
+        roster: [WatchRosterPlayer],
+        staff: [WatchStaffMember],
+        mode: String? = nil
+    ) {
+        self.schemaVersion = schemaVersion
+        self.match = match
+        self.roster = roster
+        self.staff = staff
+        self.mode = mode
+    }
 }
 
 public struct EventBatch: Codable, Equatable, Sendable {
