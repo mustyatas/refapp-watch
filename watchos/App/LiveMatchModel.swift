@@ -469,7 +469,8 @@ final class LiveMatchModel {
                 scheduledAt: ISO8601DateFormatter().string(from: Date()),
                 homeColor: homeColor,
                 awayColor: awayColor,
-                halfMinutes: halfMinutes
+                halfMinutes: halfMinutes,
+                maxSubstitutionWindows: 3
             ),
             roster: [],
             staff: [],
