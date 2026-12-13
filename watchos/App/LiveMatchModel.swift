@@ -52,6 +52,10 @@ final class LiveMatchModel {
                 }
             }
         )
+        syncCoordinator.quickMatchProvider = { [weak self] in
+            guard let package = self?.matchPackage, package.quick else { return nil }
+            return package.match
+        }
         syncCoordinator.start()
         tracker.heartRate = { [weak self] in self?.workout.heartRate ?? 0 }
         tracker.send = { [weak self] data in self?.syncCoordinator.sendRawBatch(data) }
@@ -468,7 +472,8 @@ final class LiveMatchModel {
                 halfMinutes: halfMinutes
             ),
             roster: [],
-            staff: []
+            staff: [],
+            origin: "watch"
         )
         assignedMatches.append(package)
         sortAssignedMatches()

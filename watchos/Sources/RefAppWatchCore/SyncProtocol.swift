@@ -86,21 +86,26 @@ public struct WatchMatchPackage: Codable, Equatable, Sendable {
     /// "follow" on a crew member's watch: their entries are a check record, not the match's record.
     /// Absent on packages from older phones, which run the match.
     public var mode: String? = nil
+    /// "watch" on a quick match made on the watch: the phone learns of it from its batches.
+    public var origin: String? = nil
 
     public var following: Bool { mode == "follow" }
+    public var quick: Bool { origin == "watch" }
 
     public init(
         schemaVersion: Int = Self.currentSchemaVersion,
         match: WatchMatch,
         roster: [WatchRosterPlayer],
         staff: [WatchStaffMember],
-        mode: String? = nil
+        mode: String? = nil,
+        origin: String? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.match = match
         self.roster = roster
         self.staff = staff
         self.mode = mode
+        self.origin = origin
     }
 }
 
@@ -112,19 +117,23 @@ public struct EventBatch: Codable, Equatable, Sendable {
     public let matchID: UUID
     public let senderDeviceID: String
     public let events: [MatchEvent]
+    /// Set for a quick match made on the watch, so the phone can create it.
+    public var match: WatchMatch? = nil
 
     public init(
         schemaVersion: Int = Self.currentSchemaVersion,
         batchID: UUID = UUID(),
         matchID: UUID,
         senderDeviceID: String,
-        events: [MatchEvent]
+        events: [MatchEvent],
+        match: WatchMatch? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.batchID = batchID
         self.matchID = matchID
         self.senderDeviceID = senderDeviceID
         self.events = events
+        self.match = match
     }
 }
 

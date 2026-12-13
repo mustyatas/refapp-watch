@@ -21,8 +21,9 @@ struct QuickMatchSetupView: View {
     @State private var halfMinutes = 45
 
     private static let kits: [(name: String, hex: String)] = [
-        ("Yeşil", "#16A34A"), ("Mavi", "#2563EB"), ("Kırmızı", "#E31B36"), ("Beyaz", "#F5F5F5"), ("Siyah", "#111111"),
+        ("Yeşil", "#16A34A"), ("Mavi", "#2563EB"), ("Kırmızı", "#DC2626"), ("Beyaz", "#FFFFFF"), ("Siyah", "#111827"),
         ("Sarı", "#F5C518"), ("Turuncu", "#F28C28"), ("Mor", "#7C3AED"), ("Açık mavi", "#38BDF8"), ("Bordo", "#7F1D1D"),
+        ("Lacivert", "#29496B"), ("Koyu yeşil", "#14532D"), ("Turkuaz", "#14B8A6"), ("Pembe", "#EC4899"), ("Gri", "#9CA3AF"),
     ]
     private static let halves = [45, 40, 35, 30, 25, 20, 15, 10]
 

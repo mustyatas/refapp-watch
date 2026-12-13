@@ -22,6 +22,8 @@ final class WatchSyncCoordinator: NSObject, @preconcurrency WCSessionDelegate {
     var batchAcknowledged: @MainActor (String) -> Void = { _ in }
     /// Told when the session becomes usable, so raw batches dropped while it was not can go out.
     var sessionActivated: @MainActor () -> Void = {}
+    /// The active match when it is a quick match made on the watch; it rides along with its batches.
+    var quickMatchProvider: @MainActor () -> WatchMatch? = { nil }
 
     override init() {
         session = WCSession.isSupported() ? .default : nil
@@ -91,7 +93,8 @@ final class WatchSyncCoordinator: NSObject, @preconcurrency WCSessionDelegate {
         let batch = EventBatch(
             matchID: matchID,
             senderDeviceID: deviceID,
-            events: pending
+            events: pending,
+            match: quickMatchProvider()
         )
         guard let data = try? encoder.encode(batch) else { return }
 

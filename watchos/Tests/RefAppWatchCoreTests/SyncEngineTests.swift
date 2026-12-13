@@ -99,3 +99,22 @@ private func syncEvent(id: UUID = UUID(), seconds: TimeInterval) -> MatchEvent {
     #expect(try !package(nil).following)
     #expect(try !package("run").following)
 }
+
+@Test func aQuickMatchBatchCarriesTheMatchAndAPhoneBatchDoesNot() throws {
+    let match = WatchMatch(
+        id: syncMatchID.uuidString, homeTeamName: "KARTAL", awayTeamName: "SAHIN", format: .regulation,
+        scheduledAt: "2026-12-13T10:00:00Z", homeColor: "#2563EB", awayColor: "#E31B36", halfMinutes: 35
+    )
+    let quick = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+        EventBatch(matchID: syncMatchID, senderDeviceID: "w", events: [], match: match)
+    )) as? [String: Any]
+    #expect((quick?["match"] as? [String: Any])?["homeTeamName"] as? String == "KARTAL")
+    let plain = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+        EventBatch(matchID: syncMatchID, senderDeviceID: "w", events: [])
+    )) as? [String: Any]
+    #expect(plain?["match"] == nil)
+    let stored = try JSONDecoder().decode(WatchMatchPackage.self, from: JSONEncoder().encode(
+        WatchMatchPackage(match: match, roster: [], staff: [], origin: "watch")
+    ))
+    #expect(stored.quick)
+}
