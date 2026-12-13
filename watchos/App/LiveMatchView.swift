@@ -338,7 +338,7 @@ struct LiveMatchView: View {
                 if side == .home {
                     HStack(spacing: 2) {
                         Text(model.teamLabel(side))
-                            .font(.system(size: compact ? 10 : 12, weight: .black, design: .rounded))
+                            .font(.system(size: compact ? 11 : 13, weight: .black, design: .rounded))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -353,12 +353,12 @@ struct LiveMatchView: View {
                     Spacer(minLength: 2)
 
                     Text("\(score)")
-                        .font(.system(size: compact ? 24 : 28, weight: .heavy, design: .rounded).monospacedDigit())
+                        .font(.system(size: compact ? 27 : 32, weight: .heavy, design: .rounded).monospacedDigit())
                         .foregroundStyle(.white)
                         .contentTransition(.numericText())
                 } else {
                     Text("\(score)")
-                        .font(.system(size: compact ? 24 : 28, weight: .heavy, design: .rounded).monospacedDigit())
+                        .font(.system(size: compact ? 27 : 32, weight: .heavy, design: .rounded).monospacedDigit())
                         .foregroundStyle(.white)
                         .contentTransition(.numericText())
 
@@ -372,7 +372,7 @@ struct LiveMatchView: View {
                         }
 
                         Text(model.teamLabel(side))
-                            .font(.system(size: compact ? 10 : 12, weight: .black, design: .rounded))
+                            .font(.system(size: compact ? 11 : 13, weight: .black, design: .rounded))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -833,12 +833,12 @@ struct LiveMatchView: View {
 
         return HStack(spacing: 1) {
             Text(String(format: "%02d", minPart))
-                .font(.system(size: compact ? 30 : 36, weight: .black, design: .rounded).monospacedDigit())
+                .font(.system(size: compact ? 34 : 42, weight: .black, design: .rounded).monospacedDigit())
             Text(":")
-                .font(.system(size: compact ? 24 : 28, weight: .bold, design: .rounded))
+                .font(.system(size: compact ? 28 : 32, weight: .bold, design: .rounded))
                 .opacity(isRunning && !isLuminanceReduced ? 0.9 : 0.6)
             Text(String(format: "%02d", secPart))
-                .font(.system(size: compact ? 30 : 36, weight: .black, design: .rounded).monospacedDigit())
+                .font(.system(size: compact ? 34 : 42, weight: .black, design: .rounded).monospacedDigit())
         }
         .contentTransition(.numericText())
         .foregroundStyle(
