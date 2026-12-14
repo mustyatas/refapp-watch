@@ -16,6 +16,7 @@ struct LiveMatchView: View {
     @State private var actionTeam: TeamActionSelection?
     @State private var pendingDeletion: WatchMatchPackage?
     @State private var showPitchMenu = false
+    @State private var showCoinToss = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -47,6 +48,9 @@ struct LiveMatchView: View {
                 model.setAddedTime(minutes: minutes, at: Date())
                 model.askAddedTime = false
             }
+        }
+        .sheet(isPresented: $showCoinToss) {
+            CoinTossView()
         }
         .sheet(item: $actionTeam) { selection in
             TeamActionMenu(side: selection.side, model: model, shootout: selection.shootout)
@@ -434,10 +438,14 @@ struct LiveMatchView: View {
                                 .font(.system(size: compact ? 8 : 9, weight: .semibold, design: .rounded))
                         }
                         .foregroundStyle(.secondary)
-                        Button("Saha") { showPitchMenu = true }
-                            .font(.system(size: compact ? 9 : 10, weight: .bold, design: .rounded))
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.orange)
+                        HStack(spacing: 12) {
+                            Button("Saha") { showPitchMenu = true }
+                                .foregroundStyle(.orange)
+                            Button("Yazı tura") { showCoinToss = true }
+                                .foregroundStyle(CoinTossView.coin)
+                        }
+                        .font(.system(size: compact ? 9 : 10, weight: .bold, design: .rounded))
+                        .buttonStyle(.plain)
                     }
                     .padding(.vertical, 2)
                     .confirmationDialog("Saha", isPresented: $showPitchMenu, titleVisibility: .visible) {
