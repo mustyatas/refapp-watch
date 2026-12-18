@@ -459,21 +459,30 @@ struct LiveMatchView: View {
                     }
                 }
             } else if clock.period == .halfTime {
-                Button {
-                    confirmPeriod = true
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 10, weight: .black))
-                        Text("2. Yarıyı Başlat")
-                            .font(.system(size: compact ? 11 : 12, weight: .bold, design: .rounded))
+                VStack(spacing: 2) {
+                    Button {
+                        confirmPeriod = true
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 10, weight: .black))
+                            Text("2. Yarıyı Başlat")
+                                .font(.system(size: compact ? 11 : 12, weight: .bold, design: .rounded))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, compact ? 5 : 7)
+                        .background(Capsule().fill(Color.green))
+                        .foregroundStyle(.black)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, compact ? 5 : 7)
-                    .background(Capsule().fill(Color.green))
-                    .foregroundStyle(.black)
+                    .buttonStyle(.plain)
+
+                    // The referee needs the kicking-off team before restarting, not only in the flow.
+                    if let kicker = secondHalfKicker {
+                        Text("\(kicker) başlar")
+                            .font(.system(size: compact ? 9 : 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                .buttonStyle(.plain)
             } else if clock.period == .extraTimeBreak {
                 Button {
                     confirmPeriod = true
@@ -1045,10 +1054,13 @@ struct LiveMatchView: View {
     }
 
     private var secondHalfKickoffLabel: String {
-        // A crew member only starts their clock, so their kick-off side means nothing.
-        guard let first = model.kickoffSide, !model.following else { return "2. YARI" }
-        let second: MatchSide = first == .home ? .away : .home
-        return "2. YARI · \(model.teamLabel(second)) BAŞLAR"
+        secondHalfKicker.map { "2. YARI · \($0) BAŞLAR" } ?? "2. YARI"
+    }
+
+    /// The team that did not kick off the first half; nil for a crew member, whose kick-off side means nothing.
+    private var secondHalfKicker: String? {
+        guard let first = model.kickoffSide, !model.following else { return nil }
+        return model.teamLabel(first == .home ? .away : .home)
     }
 
     private func toggleStoppageClock(at date: Date) {
