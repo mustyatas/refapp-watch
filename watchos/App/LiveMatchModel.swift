@@ -275,8 +275,20 @@ final class LiveMatchModel {
     }
 
     func yellowCardCount(side: MatchSide, person: PersonReference) -> Int {
+        cardCount(.yellow, side: side, person: person)
+    }
+
+    /// The card shown beside a player in the pick lists: red once sent off (a red, or two
+    /// yellows), yellow when booked. Same rule on every watch and the phone.
+    func cardMark(side: MatchSide, person: PersonReference) -> CardKind? {
+        let yellows = cardCount(.yellow, side: side, person: person)
+        if yellows >= 2 || cardCount(.red, side: side, person: person) > 0 { return .red }
+        return yellows == 1 ? .yellow : nil
+    }
+
+    private func cardCount(_ kind: CardKind, side: MatchSide, person: PersonReference) -> Int {
         MatchEngine.activeEvents(events).filter { event in
-            guard case .card(.yellow, let eventSide, let eventPerson, _) = event.payload else { return false }
+            guard case .card(let eventKind, let eventSide, let eventPerson, _) = event.payload, eventKind == kind else { return false }
             guard eventSide == side, eventPerson.role == person.role else { return false }
             if let number = person.number { return eventPerson.number == number }
             return eventPerson.name == person.name
@@ -388,13 +400,22 @@ final class LiveMatchModel {
         append(.eventRetracted(targetID: target.id), at: date)
     }
 
+    var canReopenPeriod: Bool {
+        MatchEngine.activeEvents(events).contains { event in
+            if case .periodEnded = event.payload { return true }
+            return false
+        }
+    }
+
     func resumeMatch(at date: Date = Date()) {
         guard let lastEnd = MatchEngine.activeEvents(events).last(where: { event in
             if case .periodEnded = event.payload { return true }
             return false
         }) else { return }
         append(.eventRetracted(targetID: lastEnd.id), at: date)
-        workout.resume()
+        // Both resume a paused recording; after the final whistle they start a new one.
+        Task { await workout.start(at: date) }
+        tracker.start(matchID: matchID, deviceID: deviceID)
     }
 
     func finishMatch(at date: Date = Date()) {

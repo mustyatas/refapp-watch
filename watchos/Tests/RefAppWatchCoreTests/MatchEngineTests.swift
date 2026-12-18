@@ -102,8 +102,8 @@ private func running(_ period: MatchPeriod, _ display: TimeInterval, isRunning: 
 }
 
 @Test func alertsWarnEndAndCountDownAddedTime() {
-    #expect(MatchAlerts.due(running(.firstHalf, 42 * 60 + 59), nil) == nil)
-    #expect(MatchAlerts.due(running(.firstHalf, 43 * 60), nil) == .warning)
+    #expect(MatchAlerts.due(running(.firstHalf, 43 * 60 + 59), nil) == nil)
+    #expect(MatchAlerts.due(running(.firstHalf, 44 * 60), nil) == .warning)
     #expect(MatchAlerts.due(running(.secondHalf, 90 * 60), nil) == .regularEnd)
     #expect(MatchAlerts.due(running(.firstHalf, 44 * 60, isRunning: false), nil) == nil)
     #expect(MatchAlerts.due(running(.halfTime, 45 * 60), nil) == nil)

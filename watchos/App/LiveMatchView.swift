@@ -914,6 +914,11 @@ struct LiveMatchView: View {
                 Text("Maç Yönetimi")
                     .font(.system(size: 15, weight: .bold, design: .rounded))
                     .frame(maxWidth: .infinity, alignment: .leading)
+                // A period ended by mistake goes on, as on the other watches.
+                if model.canReopenPeriod && !clock.isRunning {
+                    IconRow(title: "Devreyi Yeniden Aç", subtitle: "Yanlışlıkla bitirilen devre devam eder", icon: "arrow.uturn.backward",
+                            tint: .orange, action: run { model.resumeMatch(at: Date()) })
+                }
                 if clock.isFinished {
                     IconRow(title: "Telefona Gönder", icon: "iphone", action: run { model.resendFinalData() })
                     IconRow(title: "Maçı Sıfırla", subtitle: "Tüm olaylar silinir", icon: "arrow.counterclockwise",
@@ -1040,9 +1045,10 @@ struct LiveMatchView: View {
     }
 
     private var secondHalfKickoffLabel: String {
-        guard let first = model.kickoffSide else { return "2. DEVRE" }
+        // A crew member only starts their clock, so their kick-off side means nothing.
+        guard let first = model.kickoffSide, !model.following else { return "2. YARI" }
         let second: MatchSide = first == .home ? .away : .home
-        return "2. DEVRE · \(model.teamLabel(second)) BAŞLAR"
+        return "2. YARI · \(model.teamLabel(second)) BAŞLAR"
     }
 
     private func toggleStoppageClock(at date: Date) {

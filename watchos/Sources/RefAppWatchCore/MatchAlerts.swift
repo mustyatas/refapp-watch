@@ -49,7 +49,7 @@ public enum SubstitutionLimits {
 
 /// Same rules as the Wear OS core's MatchAlerts and the Garmin Alerts module.
 public enum MatchAlerts {
-    public static let warningSeconds: TimeInterval = 120
+    public static let warningSeconds: TimeInterval = 60
     public static let addedMinutes = Array(1...10)
 
     /// Seconds on the match clock where the period's regular time ends; nil outside a half.

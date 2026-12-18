@@ -190,14 +190,17 @@ struct EventEntryView: View {
                 } else {
                     Picker("Teknik Ekip", selection: $staffName) {
                         ForEach(staffMembers) { member in
-                            Text(member.name).tag(member.name)
+                            HStack(spacing: 5) {
+                                if let kind = staffMark(member) { CardMark(kind: kind) }
+                                Text(member.name)
+                            }
+                            .tag(member.name)
                         }
                     }
                     .pickerStyle(.navigationLink)
                 }
             } else {
-                playerPicker(pending.action == .goal ? "Golü Atan" : "Oyuncu", selection: $selectedPlayerID,
-                             options: pending.action == .goal ? scorerOptions : nil)
+                playerPicker(pending.action == .goal ? "Golü Atan" : "Oyuncu", selection: $selectedPlayerID, options: squadOptions)
             }
         }
     }
@@ -377,9 +380,10 @@ struct EventEntryView: View {
                 .foregroundStyle(.secondary)
                 .padding(.leading, 3)
             NavigationLink {
-                PlayerSelectionView(title: label, players: availablePlayers, selection: selection)
+                PlayerSelectionView(title: label, players: availablePlayers, card: cardMark, selection: selection)
             } label: {
                 HStack(spacing: 5) {
+                    if let selected, let kind = cardMark(selected) { CardMark(kind: kind) }
                     Text(selected.map(playerLabel) ?? "Oyuncu seçin")
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white)
@@ -414,10 +418,10 @@ struct EventEntryView: View {
         return model.rosterPlayers(for: listSide)
     }
 
-    /// A substitution entered late must not block its scorer: the rest of the squad follows.
-    private var scorerOptions: [WatchRosterPlayer] {
-        let onPitch = activePlayers
-        return onPitch + players.filter { player in !onPitch.contains { $0.id == player.id } }
+    /// Goals and cards list the whole squad in shirt-number order; only those shown a red
+    /// card are set apart, at the end.
+    private var squadOptions: [WatchRosterPlayer] {
+        players.filter { cardMark($0) != .red } + players.filter { cardMark($0) == .red }
     }
 
     private var activePlayers: [WatchRosterPlayer] {
@@ -431,13 +435,26 @@ struct EventEntryView: View {
         return model.benchPlayers(for: side).filter { $0.id != playerOutID }
     }
 
+    /// The staff, those shown a red card last.
     private var staffMembers: [WatchStaffMember] {
         guard let side else { return [] }
-        return model.staffMembers(for: side)
+        let staff = model.staffMembers(for: side)
+        return staff.filter { staffMark($0) != .red } + staff.filter { staffMark($0) == .red }
+    }
+
+    private func staffMark(_ member: WatchStaffMember) -> CardKind? {
+        guard let side else { return nil }
+        return model.cardMark(side: side, person: PersonReference(name: member.name, role: .staff))
     }
 
     private var selectedPlayer: WatchRosterPlayer? {
-        activePlayers.first { $0.id == selectedPlayerID }
+        players.first { $0.id == selectedPlayerID }
+    }
+
+    /// The card beside a player in the lists: red once sent off, yellow when booked.
+    private func cardMark(_ player: WatchRosterPlayer) -> CardKind? {
+        guard let listSide else { return nil }
+        return model.cardMark(side: listSide, person: personReference(player))
     }
 
     private var isCard: Bool {
@@ -539,6 +556,7 @@ private struct PlayerSelectionView: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
     let players: [WatchRosterPlayer]
+    let card: (WatchRosterPlayer) -> CardKind?
     @Binding var selection: String
 
     var body: some View {
@@ -558,6 +576,7 @@ private struct PlayerSelectionView: View {
                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
+                            if let kind = card(player) { CardMark(kind: kind) }
                             Spacer(minLength: 2)
                             if selection == player.id {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
@@ -577,6 +596,18 @@ private struct PlayerSelectionView: View {
             .padding(.horizontal, 5)
         }
         .navigationTitle(title)
+    }
+}
+
+/// The small card beside a player: yellow when booked, red once sent off.
+private struct CardMark: View {
+    let kind: CardKind
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 1.5)
+            .fill(kind == .red ? Color.red : Color.yellow)
+            .frame(width: 7, height: 10)
+            .accessibilityLabel(kind == .red ? "Kırmızı kartlı" : "Sarı kartlı")
     }
 }
 
